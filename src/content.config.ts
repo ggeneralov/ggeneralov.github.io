@@ -21,6 +21,10 @@ const posts = defineCollection({
       canonicalURL: z.string().optional(),
       hideEditPost: z.boolean().optional(),
       hideToc: z.boolean().optional(),
+      // Имя файла из src/artifacts без .html
+      artifact: z.string().optional(),
+      // Текст кнопки, которая открывает артефакт
+      artifactLabel: z.string().default("Открыть полную версию"),
       // An empty value means "not set", so the site timezone applies.
       timezone: z
         .string()

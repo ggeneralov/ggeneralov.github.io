@@ -1,0 +1,69 @@
+---
+// Самостоятельные HTML-страницы из src/artifacts. Файл отдаётся как есть,
+// добавляются только ссылка на пост, метаданные для соцсетей и метка поиска.
+// Страница публикуется, если на неё ссылается пост с полем `artifact`.
+import { type CollectionEntry, getCollection } from "astro:content";
+import { getPostUrl } from "@/utils/getPostPaths";
+import { getAssetPath } from "@/utils/withBase";
+import { postFilter } from "@/utils/postFilter";
+import { decorateArtifact, getArtifactUrl } from "@/utils/artifacts";
+import { resolveDefaultOgImagePath } from "@/utils/resolveDefaultOgImagePath";
+import config from "@/config";
+
+export const partial = true;
+
+export async function getStaticPaths() {
+  const posts = await getCollection("posts");
+  return posts
+    .filter(post => post.data.artifact && postFilter(post))
+    .map(post => ({ params: { slug: post.data.artifact }, props: { post } }));
+}
+
+type Props = { post: CollectionEntry<"posts"> };
+
+const { post } = Astro.props;
+const slug = Astro.params.slug!;
+const { title, description, ogImage } = post.data;
+
+const files = import.meta.glob<string>("/src/artifacts/*.html", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+const source = files[`/src/artifacts/${slug}.html`];
+
+if (!source) {
+  throw new Error(`Пост «${title}»: нет файла src/artifacts/${slug}.html`);
+}
+
+const escape = (value: string) =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+const absolute = (path: string) => escape(new URL(path, Astro.site).href);
+
+const url = absolute(getArtifactUrl(slug));
+const image = absolute(
+  (typeof ogImage === "string" ? ogImage : ogImage?.src) ||
+    resolveDefaultOgImagePath(config)
+);
+
+const head = `<link rel="icon" type="image/svg+xml" href="${getAssetPath("favicon.svg")}">
+<link rel="canonical" href="${url}">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="${escape(config.site.title)}">
+<meta property="og:title" content="${escape(title)}">
+<meta property="og:description" content="${escape(description)}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="${image}">
+<meta name="twitter:card" content="summary_large_image">
+<style>.blog-back{all:initial;display:table;margin:8px;padding:5px 10px;border-radius:6px;background:rgb(0 0 0/.72);color:#fff;font:14px/1.3 system-ui,sans-serif;cursor:pointer}.blog-back:hover{background:#000}.blog-back:focus-visible{outline:2px solid #fff;outline-offset:2px}@media print{.blog-back{display:none}}</style>
+`;
+const back = `<a class="blog-back" href="${escape(getPostUrl(post.id, post.filePath))}" data-pagefind-ignore>← в блог</a>`;
+
+const html = decorateArtifact(source, head, back);
+---
+
+<Fragment set:html={html} />

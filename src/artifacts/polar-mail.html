@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#081924">
+<title>Полярная почта • Гена</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at top,#133e49,transparent 630px),#07141f;color:#f0f7fa;font:17px/1.48 system-ui, sans-serif;min-height:100vh}
+main{width:min(100%,610px);margin:auto;padding:24px 16px 48px}
+header,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header,small,footer,.tag,code,.mono{font: bold 13px/1.5 Consolas,monospace;letter-spacing:.06em}
+header{color:#abddd7;text-transform:uppercase}
+header b{font-size:24px;color:#70f1d2;vertical-align:middle}
+article{background:#102533;border:1px solid #32525e;border-radius:22px;overflow:hidden;box-shadow:0 25px 65px #0004;margin:16px 0}
+section{padding:clamp(18px,5vw,32px)}
+h1{font-size:clamp(27px,6vw,38px);letter-spacing:-.035em;line-height:1.12;margin:12px 0 18px}
+p{margin:12px 0;color:#d5e3e9}
+.tag,small{color:#7fead1;text-transform:uppercase}
+button,input{font:inherit;border-radius:12px;min-height:48px;width:100%;padding:12px 14px}
+button{font-weight:700;background:#7aeccc;color:#08202a;border:1px solid transparent;cursor:pointer}
+button:active{transform:translateY(1px)}
+button:hover{filter:brightness(1.07)}
+.alt{border-color:#41646f;background:#183543;color:#dfefef;margin-top:10px}
+input,code,.panel{background:#081924;border:1px solid #36515c;color:#ffdb95}
+input{margin:6px 0 12px;color:white}
+input:focus,button:focus-visible{outline:2px solid #ffdb95}
+code,.panel{display:block;border-radius:12px;text-align:center;padding:16px 8px;margin:16px 0;font-size:19px;overflow-wrap:anywhere}
+code{font-size:clamp(16px,4.5vw,22px)}
+footer button,.link{font:inherit;min-height:38px;padding:4px;background:none;color:#adc5cd;width:auto;text-decoration:underline;text-underline-offset:4px}
+details{margin-top:16px;font-size:15px;color:#c1d6df}
+summary{cursor:pointer;padding:6px 0}
+details details{margin:0 0 4px 14px;color:#ffdb95}
+#error{color:#ffbd95;margin:0 0 12px;font-size:15px}
+#error:empty{display:none}
+canvas{display:block;width:100%;image-rendering:pixelated;border-radius:10px}
+#land{border-radius:0}
+#qr{width:min(100%,348px);margin:18px auto}
+.ram{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:14px 0}
+.ram span{padding:9px 0;text-align:center;background:#071924;color:#ffdb95;font:bold 16px monospace;border-radius:6px}
+.ram b{color:#85edd2}
+#stack{font:18px monospace;text-transform:uppercase;letter-spacing:.12em}
+#readout{color:#ffdb95;letter-spacing:.08em;font:bold 19px monospace;text-align:center}
+.debug{background:#061923;border-radius:12px;padding:14px;margin:14px 0;color:#8af6d0;white-space:pre-wrap;font:15px/1.65 Consolas,monospace}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pair button{font-size:15px;padding:12px 3px}
+button:disabled{opacity:.45;cursor:default}
+#scope{margin:10px 0 0;cursor:crosshair;image-rendering:auto}
+#measure,#samples,#serialLog{color:#ffdb95;font:15px/1.6 monospace;white-space:pre-wrap}
+#measure{text-align:center;font-size:14px;margin-bottom:12px}
+.serial select{color:#efffff;background:#061923;display:block;width:100%;border:1px solid #41646f;border-radius:10px;font:16px system-ui;padding:10px 5px;margin:5px 0 16px}
+.serial small{display:block;margin:16px 0 0}
+#probes{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+#probes button{padding:7px 0;font:16px monospace}
+#board{position:relative;max-width:400px;margin:18px auto 12px}
+#board button{position:absolute;width:14.285714%;height:14.285714%;padding:0;min-height:0;background:transparent;border-radius:6px;touch-action:manipulation}
+#board button:hover{background:#ffffff20}
+#trace{font:bold 16px/1.6 monospace;color:#ffdb95;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;font:16px/1.6 monospace}
+.grid span{white-space:pre}
+.lamp{width:20px;height:20px;border-radius:50%;background:#45606d;display:inline-block;vertical-align:middle}
+.lit{background:#ffcc70;box-shadow:0 0 18px #ffc854}
+input[type=range]{padding:0;accent-color:#77ebce;margin:0}
+.line button{font-size:22px;width:54px;padding:5px}
+label{font-size:15px;color:#b8d3dc}
+strong{color:#ffdb95}
+#route{width:min(100%,405px);margin:15px auto 8px}
+#telemetry{color:#ffdb95;font:16px/1.6 monospace;text-align:center;min-height:28px}
+.program input{font:20px monospace;text-transform:uppercase;letter-spacing:.08em}
+.program button{margin-top:0}
+</style>
+<main>
+<header><span><b>❄</b> Полярная почта</span><span id="count"></span></header>
+<article><div id="screen"></div></article>
+<footer><button id="station">Станция на ПК</button><button id="reset">Начать заново</button></footer>
+</main>
+<script>
+const total = 9;
+const id = name => document.getElementById(name);
+const screenBox = id('screen');
+const key = 'gena.winter.v1.' + total;
+let step = 0, found = false, mode = 'game', stopSignal = () => {};
+try {
+  const saved = JSON.parse(localStorage.getItem(key));
+  if(saved && Number.isInteger(saved.step) && saved.step>=0 && saved.step<=total){
+    step=saved.step;
+    found=!!saved.found && step>0 && step<=total;
+  }
+} catch {}
+function save(){
+  try{localStorage.setItem(key,JSON.stringify({step,found}))}catch{}
+}
+function show(tag,title,body,hero=false){
+  stopSignal();
+  id('count').textContent = mode==='pc' ? 'ПК' : '';
+  screenBox.innerHTML=(hero?'<canvas id="land" width="300" height="94"></canvas>':'')+
+    '<section><div class="tag">'+tag+'</div><h1>'+title+'</h1>'+body+'</section>';
+  if(hero)landscape();
+  id('station').textContent=mode==='pc'?'Вернуться к игре':'Станция на ПК';
+  id('reset').hidden=mode!=='game';
+  window.scrollTo(0,0);
+}
+function landscape(){
+  const ctx=id('land').getContext('2d');
+  let seed=177;
+  const rand=()=> (seed=seed*16807%2147483647)/2147483647;
+  function box(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.floor(x),Math.floor(y),w,h)}
+  for(let y=0;y<94;y++)box(0,y,300,1,'hsl('+(211-y*.4)+' 50% '+(15+y*.37)+'%)');
+  for(let i=0;i<115;i++)box(rand()*300,rand()*65,1,1,'#c9fff7');
+  for(let i=-12;i<=12;i++){
+    let w=Math.round(Math.sqrt(144-i*i));
+    box(232-w,24+i,2*w,1,'#fff0b7');
+  }
+  for(let x=0;x<300;x++)box(x,59+7*Math.sin(x/33),1,40,'#42768b');
+  function tree(x,y,h,color){
+    box(x-1,y-h,3,h,color);
+    for(let j=1;j<=h;j++){
+      const w=Math.floor(j*.27*(.76+(j%8)/26));
+      box(x-w,y-h+j,2*w+1,1,color);
+    }
+  }
+  for(let x=0;x<300;x+=6)tree(x,77,12+Math.floor(rand()*24),'#184154');
+  for(let x=0;x<300;x++)box(x,74+4*Math.cos(x/32),1,30,'#b4e2ed');
+  box(124,55,54,23,'#703f40');box(162,36,7,15,'#773f37');
+  for(let j=0;j<23;j++){
+    box(151-j*1.5,33+j,3*j+1,1,'#132534');
+    box(151-j*1.5,32+j,7,1,'#ebfafb');
+    box(146+j*1.5,32+j,7,1,'#ebfafb');
+  }
+  for(let x of [131,161]){
+    box(x,60,11,11,'#ffb659');box(x+5,60,1,11,'#884734');box(x,65,11,1,'#884734');
+  }
+  box(146,60,10,18,'#351e2e');box(153,69,2,2,'#ffc27a');
+  for(let x of [3,26,49,80,194,258,280,299])tree(x,84,Math.floor(30+rand()*47),'#0b2936');
+  for(let i=0;i<85;i++)box(rand()*300,rand()*94,2,2,'#e7ffff');
+}
+const levels=[
+  ['Пять байтов','Навигатор потерял адрес первой посылки. Остались пять байтов в кодировке ASCII.',
+   '<code>01000100 01001001<br>01010110 01000001<br>01001110</code>',
+   ['диван','divan','sofa'],'Где искать?','Загляни между подушками дивана.',
+   'Каждые восемь цифр обозначают одну латинскую букву. Подойдёт любой конвертер Binary → ASCII.',
+   'В десятичной системе это 68, 73, 86, 65, 78. Заглавная A имеет код 65.'],
+  ['Оптический порт','Направь лазер от входа слева к выходу справа через все датчики за один проход. Нажимай на наклонные пластины, чтобы повернуть их на 90°. Числа в порядке срабатывания датчиков кодируют адрес.',
+   '<div id="board"><canvas id="laser" width="700" height="700"></canvas></div><div id="trace" aria-live="polite"></div><p>Для расшифровки используй русский алфавит без Ё. Нумерация начинается с 1.</p>',
+   ['зеркало','зеркала','зазеркалом','зеркалом','zerkalo','mirror'],'Расшифрованный адрес','Проверь край зеркала и пространство рядом с ним.',
+   'Введи луч в нижний левый угол, подними его по второму столбцу и проведи через всё поле вправо. На пересечении лучей свет идёт прямо.',
+   'От входа двигайся вниз, вправо, вверх, вправо, вверх, влево, вверх, влево, вниз и вправо. Замени числа буквами по порядку. Например, 08 — З.'],
+  ['Шифр Виженера','Эльфы зашифровали адрес латиницей. Ключ — имя получателя подарков. Запиши его четырьмя латинскими буквами.',
+   '<code>TSFKO</code><div class="panel mono" id="workbench">A = 0 · B = 1 · … · Z = 25</div><button class="alt" id="cipher">&#1054;&#1090;&#1082;&#1088;&#1099;&#1090;&#1100; &#1076;&#1077;&#1096;&#1080;&#1092;&#1088;&#1072;&#1090;&#1086;&#1088;, если &#1074;&#1086;&#1079;&#1085;&#1080;&#1082;&#1083;&#1080; &#1090;&#1088;&#1091;&#1076;&#1085;&#1086;&#1089;&#1090;&#1080;</button>',
+   ['носки','noski','носок','ящиксносками','socks','вносках'],'Расшифрованное слово','Поищи в ящике с носками. Проверь свёрнутые пары.',
+   'Повтори GENA до длины сообщения. Из номера каждой буквы шифртекста вычти номер буквы ключа. При отрицательном результате прибавь 26.',
+   'Открой дешифратор и введи GENA. Первая буква получится из T − G = N.'],
+  ['Сбой загрузчика','На компьютере открой этот же файл, нажми «Станция на ПК» и введи код подключения. На экране появится таблица переходов. Считай параметры запуска из QR-кода камерой телефона.',
+   '<code>8042</code><details><summary>Показать данные без второго экрана</summary><code>HEAD=B DROP=E9</code>'+memoryTable()+'</details><p>Начни с адреса HEAD. В каждой ячейке выполни команду, затем перейди по стрелке. Два адреса из DROP удаляют верхний элемент стека. Все остальные кладут собственный адрес на вершину. Прочерк останавливает программу после выполнения команды.</p><label for="stack">Итоговый стек от вершины до дна</label><input id="stack" autocomplete="off" spellcheck="false" maxlength="40"><button class="alt" id="dump">Прочитать память</button><p id="readout" role="status"></p>',
+   ['левыйботинок','ботинок','влевомботинке','левыйзимнийботинок','leftboot','левомботинке'],'Расшифрованный адрес','Проверь левый ботинок. Если пар несколько, начни с зимней.',
+   'DROP=E9 задаёт два адреса, E и 9. Начало пути B → 4 → E → 2. Сначала в стеке B, затем над ним 4. Команда в E снимает 4, а в 2 кладёт сверху 2. Теперь стек сверху вниз читается как 2B.',
+   'Полный путь B → 4 → E → 2 → 8 → 0 → C → F → 3 → A → 9 → 1 → 6 → D → 7 → 5. Вычеркни пары 4 → E и A → 9, затем прочитай оставшиеся адреса справа налево.'],
+  ['Радиоперехват','Поймай четыре буквы из эфира. Короткий сигнал — точка, длинный — тире. Длинная пауза разделяет буквы. В передаче Ё записана как Е.',
+   '<div class="panel"><span class="lamp" id="lamp"></span> <span id="rx" class="mono">ОЖИДАНИЕ</span></div><button id="play">▶ Слушать сигнал</button><details><summary>Показать запись импульсов</summary><code>· / ·−·· / −·− / ·−</code></details><details><summary>Русская азбука Морзе</summary><div class="grid" id="morse"></div></details>',
+   ['елка','ель','елочка','уелки','елки','елку'],'Что передали?','Проверь, что лежит у основания ёлки.',
+   'Раскрой таблицу и запись импульсов. Каждая группа между косыми чертами даёт одну букву.',
+   'Первые две буквы Е и Л. Последние две — К и А.'],
+  ['Слепой перехват UART','На отладочном выводе саней нашли запись одной посылки. Конфигурация порта потеряна. Определи скорость, полярность и контроль чётности по сигналу, затем прочитай адрес.',
+   `<div class="serial"><small>RX · 1,92 МГц · шкала в отсчётах</small>
+    <canvas id="scope" width="960" height="290" aria-label="Осциллограмма линии RX"></canvas>
+    <input type="range" min="0" value="0" id="windowStart" aria-label="Прокрутка записи">
+    <div id="measure" aria-live="polite"></div>
+    <details><summary>Длительности уровней в отсчётах</summary><pre id="runs" class="debug"></pre></details>
+    <p>На линии подряд идут 12 кадров без пауз. В каждом один стартовый бит, 8 бит данных младшим вперёд, возможный бит чётности и один стоп-бит. В начале записи линия свободна.</p>
+    <p>Первый байт — 0x55. Последний — младший байт суммы всех предыдущих. Между ними адрес в ASCII.</p>
+    <label for="baud">Скорость, бод</label><input type="number" min="1200" max="230400" inputmode="numeric" id="baud" placeholder="1200–230400">
+    <div class="pair"><label>Уровень покоя<select id="idle"><option value="0">Низкий</option><option value="1">Высокий</option></select></label><label>Чётность<select id="parity"><option value="N">Нет</option><option value="E">Чётная</option><option value="O">Нечётная</option></select></label></div>
+    <button id="decodeLine">Прочитать кадры</button><pre id="serialLog" aria-live="polite"></pre></div>`,
+   ['кастрюля','кастрюле','кастрюлю','вкастрюле','kastrulya','kastryulya','kastrjulja'],'Куда отправилась посылка?','Проверь пустую кастрюлю в шкафу с посудой.',
+   'Поставь две метки на соседних переходах в начале 0x55. Раздели частоту дискретизации в герцах на число отсчётов в одном бите. Уровень до первого перехода — это уровень покоя.',
+   'Один бит длится 50 отсчётов. У 0x55 четыре единицы. После восьми бит данных линия остаётся высокой ещё два бита подряд. Это единица контроля нечётности и стоп-бит.'],
+  ['17 байт до финиша','У почтового робота после обновления осталось 17 байт памяти. Напиши программу, которая пройдёт по всем светлым клеткам ровно по одному разу и закончит путь на звезде.',
+  `<div class="program"><canvas id="route" width="720" height="640" aria-label="Карта робота. Стрелка смотрит вправо, звезда обозначает финиш."></canvas>
+   <div id="telemetry" role="status"></div>
+   <p>Стрелка показывает старт и направление. Тёмные клетки закрыты. Поворачиваться на месте можно сколько угодно.</p>
+   <p><strong>F</strong> — шаг вперёд. <strong>L</strong> и <strong>R</strong> — поворот на 90° влево и вправо. Каждая буква занимает один байт.</p>
+   <p>Запиши две функции из команд F, L, R. В MAIN укажи порядок вызовов буквами A и B. После каждого вызова робот сохраняет направление.</p>
+   <div class="pair"><label>А · до 5 байт<input id="routineA" spellcheck="false" autocomplete="off" maxlength="5"></label><label>B · до 5 байт<input id="routineB" spellcheck="false" autocomplete="off" maxlength="5"></label></div>
+   <label>MAIN · до 8 вызовов<input id="mainLoop" spellcheck="false" autocomplete="off" maxlength="8"></label>
+   <div class="pair"><button id="launch">Запуск</button><button id="halt" class="alt">На старт</button></div></div>`,
+   ['стол','подстолом','столешница','подстолешницей','столом','стола','столешницы'],'Полученный адрес','Загляни под стол. Проведи рукой по нижней стороне столешницы.',
+   'От старта до финиша 24 шага. Попробуй разбить путь на восемь отрезков по три шага. Повороты могут стоять и в начале функции.',
+   'Один из вариантов начинается с поворота налево. Первые два вызова выглядят так: LFFRF, затем FFLF. Этих двух функций хватит на весь маршрут.'],
+  ['Залипший бит','Контроллер сортировки выдаёт неверные адреса. Выход ровно одного из шести вентилей застрял на 0 или 1. Есть четыре измерения, чтобы однозначно определить и вентиль, и уровень сигнала.',
+   '<pre class="debug">G1 = A XOR B\nG2 = C AND D\nG3 = A OR C\nG4 = G1 XOR G2\nG5 = G3 XOR B\nG6 = G4 XOR G5\nOUT = G6</pre><p>Выбирай входы ABCD. Доступен только OUT. Диагноз принимается, когда измерения исключают все остальные варианты. Формат ответа — G2=0. После сброса неисправность та же.</p><div id="probes"></div><pre id="samples" aria-live="polite"></pre><button id="restartProbe" class="alt">Сбросить измерения</button>',
+   ['g3=1'],'Диагноз','Адрес из восстановленной памяти — ПОДУШКА. Загляни под свою подушку.',
+   'Есть 12 гипотез. Для каждой посчитай OUT при ABCD = 0000. Подменяй значение только одного вентиля, а все последующие вычисляй заново. Отбрось гипотезы, которые расходятся с измерением.',
+   'Проверь 0000, 0010, 0011 и 0100. При таких входах необработанный выход G3 равен 0, 1, 1, 0. Сравни с тем, какой сигнал на входе G5 нужен, чтобы объяснить наблюдения.'],
+  ['Холодный резерв','В журнале нашлась ещё одна посылка. Датчик температуры передал один байт со знаком в дополнительном коде. Определи температуру в °C и найди подходящее место в квартире.',
+   '<code>int8 &nbsp; 11101110</code>',
+   ['-18','морозилка','морозильник','морозильнаякамера','вморозилке','морозилку','freezer'],'Температура или тайник','Открой морозилку и проверь, что там спрятано.',
+   'Старший бит равен 1. Переведи байт в обычное беззнаковое число и вычти 256.',
+   'Получится 238 − 256 = −18 °C. Проверь, где дома хранят мороженое.']
+];
+function form(label){
+  return '<form autocomplete="off"><label for="answer">'+label+'</label><input id="answer" maxlength="80" autocapitalize="off" spellcheck="false" required><div id="error" role="alert"></div><button>Проверить</button></form>';
+}
+function bind(answers,success){
+  const field=id('answer');
+  if(answers.every(a=>/^\d+$/.test(a)))field.inputMode='numeric';
+  field.form.onsubmit=e=>{
+    e.preventDefault();
+    const input=field.value.toLowerCase().trim().replace(/ё/g,'е').replace(/−/g,'-').replace(/[\s°]+/g,'').replace(/(°?[сc])$/,'');
+    if(answers.includes(input))success();
+    else{
+      id('error').textContent='Ответ не подошёл. Попробуй ещё раз или открой подсказку.';
+      field.select();
+    }
+  };
+}
+function run(){
+  mode='game';
+  save();
+  if(!step){
+    show('31 декабря • Лично Гене','Гена, спасай Новый год!',
+      '<p>Я обновил навигатор саней прямо в полёте. Теперь он считает каждую комнату отдельным городом, а вместо адресов выдаёт какие-то шифры.</p><p>Поможешь разобраться? Держи под рукой телефон и открой этот же файл на компьютере.</p><p>Дед Мороз<br><small>Отправлено с умного валенка</small></p><button id="go">Запустить диагностику →</button>',true);
+    id('go').onclick=()=>{step=1;run()};
+    return;
+  }
+  if(step>total){
+    show('Доставка завершена','С Новым годом, Гена!',
+      '<p>Все '+total+' посылок у тебя. Сани снова на маршруте, а ты получил права администратора. Теперь сам решаешь, можно ли есть шоколад до завтрака.</p><p>Дед Мороз</p>',true);
+    return;
+  }
+  const [name,story,widget,answers,label,where,hint,help]=levels[step-1];
+  if(found){
+    show('Адрес подтверждён','Проверь тайник','<p>'+where+'</p><button id="take">Нашёл! Дальше →</button>');
+    id('take').onclick=()=>{found=false;step++;run()};
+    return;
+  }
+  show('Посылка 0'+step,name,'<p>'+story+'</p>'+widget+form(label)+
+    '<details><summary>Подсказка</summary><p>'+hint+'</p><details><summary>Ещё подсказка</summary><p>'+help+'</p></details></details>');
+  bind(answers,()=>{found=true;run()});
+  if(step===2)optics();
+  if(step===3)id('cipher').onclick=()=>{
+    id('cipher').hidden=true;
+    id('workbench').innerHTML='<label for="key">Ключ латиницей</label><input id="key" maxlength="4" autocomplete="off"><div id="decoded">_ _ _ _ _</div>';
+    id('key').oninput=()=>{
+      const k=id('key').value.toUpperCase().replace(/[^A-Z]/g,'');
+      id('decoded').textContent=k.length===4 ? [...'TSFKO'].map((c,i)=>String.fromCharCode(65+(c.charCodeAt(0)-k.charCodeAt(i%4)+26)%26)).join(' ') : '_ _ _ _ _';
+    };
+    id('key').focus();
+  };
+  if(step===4)loader();
+  if(step===5)radio();
+  if(step===6)uart();
+  if(step===7)rover();
+  if(step===8)diagnose();
+}
+function optics(){
+  const ctx=id('laser').getContext('2d');
+  const plates=new Map([[20,-1],[29,1],[5,1],[4,-1],[21,-1],[23,1],[39,-1],[34,1],[19,-1],[6,1],[42,-1],[43,1]]);
+  const sensors=new Map([[35,'08'],[36,'06'],[31,'17'],[27,'11'],[12,'01'],[18,'12'],[40,'15']]);
+  const form=id('answer').form;
+  function draw(){
+    ctx.fillStyle='#061822';
+    ctx.fillRect(0,0,700,700);
+    ctx.strokeStyle='#23414f';
+    ctx.lineWidth=2;
+    for(let i=0;i<49;i++)ctx.strokeRect(i%7*100,Math.floor(i/7)*100,100,100);
+    const visited=new Set(),hits=new Set();
+    let x=0,y=3,dx=1,dy=0;
+    ctx.strokeStyle='#71fbd4';
+    ctx.lineWidth=7;
+    ctx.beginPath();
+    ctx.moveTo(0,350);
+    while(x>=0 && x<7 && y>=0 && y<7){
+      const n=y*7+x;
+      const state=n+','+dx+','+dy;
+      if(visited.has(state))break;
+      visited.add(state);
+      ctx.lineTo(100*x+50,100*y+50);
+      if(sensors.has(n))hits.add(n);
+      if(plates.has(n)){
+        const sign=plates.get(n);
+        [dx,dy]=[dy*sign,dx*sign];
+      }
+      x+=dx;
+      y+=dy;
+    }
+    ctx.lineTo(100*x+50,100*y+50);
+    ctx.stroke();
+    const solved=x===7 && y===5 && hits.size===sensors.size;
+    ctx.fillStyle='#74ffdd';
+    ctx.fillRect(0,327,12,46);
+    ctx.fillStyle=solved?'#74ffdd':'#ffcb83';
+    ctx.fillRect(686,522,14,56);
+    ctx.lineCap='round';
+    for(const [n,sign] of plates){
+      const cx=n%7*100+50,cy=Math.floor(n/7)*100+50;
+      ctx.fillStyle='#183c4a';
+      ctx.fillRect(cx-42,cy-42,84,84);
+      ctx.strokeStyle='#ecfaff';
+      ctx.lineWidth=10;
+      ctx.beginPath();
+      ctx.moveTo(cx-30,cy-30*sign);
+      ctx.lineTo(cx+30,cy+30*sign);
+      ctx.stroke();
+    }
+    for(const n of sensors.keys()){
+      ctx.beginPath();
+      ctx.arc(n%7*100+50,Math.floor(n/7)*100+50,19,0,Math.PI*2);
+      ctx.fillStyle=hits.has(n)?'#ffce80':'#081923';
+      ctx.fill();
+      ctx.strokeStyle='#ffce80';
+      ctx.lineWidth=5;
+      ctx.stroke();
+    }
+    id('trace').textContent=solved?[...hits].map(n=>sensors.get(n)).join(' · '):
+      'Датчики '+hits.size+'/7 · '+(x===7 && y===5?'выход активен':'выход закрыт');
+    form.hidden=!solved;
+  }
+  for(const n of plates.keys()){
+    const button=document.createElement('button');
+    button.style.left=(n%7*100/7)+'%';
+    button.style.top=(Math.floor(n/7)*100/7)+'%';
+    button.setAttribute('aria-label','Повернуть пластину '+(Math.floor(n/7)+1)+', '+(n%7+1));
+    button.onclick=()=>{plates.set(n,-plates.get(n));draw()};
+    id('board').append(button);
+  }
+  draw();
+}
+function memoryTable(){
+  const next='C68AE–D50194F723';
+  return '<p>Адрес → следующий адрес</p><div class="ram">'+[...next].map((dest,i)=>
+    '<span><b>'+i.toString(16).toUpperCase()+'</b>→'+dest+'</span>').join('')+'</div>';
+}
+function loader(){
+  const form=id('answer').form;
+  form.hidden=true;
+  const field=id('stack');
+  function read(){
+    const stack=field.value.toUpperCase().replace(/[\s,→]+/g,'');
+    const valid=stack==='57D613FC082B';
+    form.hidden=!valid;
+    id('readout').textContent=valid?[...stack].map(address=>'ИЙОБХЛЫЕНЖЮКТВАО'[parseInt(address,16)]).join(''):
+      'Стек не совпал. Проверь порядок и команды DROP.';
+  }
+  field.oninput=()=>{form.hidden=true;id('readout').textContent=''};
+  id('dump').onclick=read;
+  field.onkeydown=event=>{if(event.key==='Enter')read()};
+}
+function radio(){
+  const abc='АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ';
+  const codes='.- -... .-- --. -.. . ...- --.. .. .--- -.- .-.. -- -. --- .--. .-. ... - ..- ..-. .... -.-. ---. ---- --.- --.-- -.-- -..- ..-.. ..-- .-.-'.split(' ');
+  id('morse').innerHTML=[...abc].map((letter,i)=>'<span>'+letter+' '+codes[i]+'</span>').join('');
+  const button=id('play'),lamp=id('lamp'),rx=id('rx');
+  button.onclick=()=>{
+    let ctx;
+    try{ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume().catch(()=>{})}catch{}
+    const jobs=[];
+    const later=(f,ms)=>jobs.push(setTimeout(f,ms));
+    button.disabled=true;
+    let t=220;
+    for(const [i,group] of ['.','.-..','-.-','.-'].entries()){
+      for(const symbol of group){
+        const ms=symbol==='.'?145:435;
+        if(ctx){
+          const tone=ctx.createOscillator(),gain=ctx.createGain(),start=ctx.currentTime+t/1000,end=start+ms/1000;
+          tone.frequency.value=660;
+          gain.gain.setValueAtTime(0,start);
+          gain.gain.linearRampToValueAtTime(.12,start+.008);
+          gain.gain.setValueAtTime(.12,end-.008);
+          gain.gain.linearRampToValueAtTime(0,end);
+          tone.connect(gain).connect(ctx.destination);
+          tone.start(start);tone.stop(end);
+        }
+        later(()=>{lamp.classList.add('lit');rx.textContent='БУКВА '+(i+1)},t);
+        later(()=>lamp.classList.remove('lit'),t+ms);
+        t+=ms+145;
+      }
+      t+=370;
+    }
+    stopSignal=()=>{jobs.forEach(clearTimeout);if(ctx && ctx.state!=='closed')ctx.close()};
+    later(()=>{button.disabled=false;rx.textContent='КОНЕЦ';stopSignal()},t);
+  };
+}
+function uart(){
+  const samples='010101010110110100101101000001011011001010110001010100100100101001010011010110101010101100011001001010011010110100000101100111011001';
+  const line='1'.repeat(80)+[...samples].map(b=>b.repeat(50)).join('')+'1'.repeat(120);
+  const form=id('answer').form;
+  const scope=id('scope'),ctx=scope.getContext('2d');
+  const edges=[];
+  for(let i=1;i<line.length;i++)if(line[i]!==line[i-1])edges.push(i);
+  id('runs').textContent=Array.from(line.matchAll(/1+|0+/g),m=>m[0][0]+':'+m[0].length).join('  ');
+  const markers=[];
+  function render(){
+    const start=Number(id('windowStart').value);
+    ctx.fillStyle='#041823';
+    ctx.fillRect(0,0,960,290);
+    ctx.font='24px monospace';
+    ctx.textAlign='center';
+    for(let i=0;i<=900;i+=100){
+      ctx.fillStyle='#264556';
+      ctx.fillRect(30+i,15,2,218);
+      ctx.fillStyle='#b0c7cf';
+      ctx.fillText(start+i,30+i,267);
+    }
+    ctx.strokeStyle='#76f6cd';
+    ctx.lineWidth=5;
+    ctx.beginPath();
+    for(let i=0;i<=900;i++){
+      const y=line[start+i]==='1'?48:196;
+      ctx.lineTo(30+i,y);
+    }
+    ctx.stroke();
+    for(const m of markers){
+      if(m>=start && m<=start+900){
+        ctx.fillStyle='#ffd185';
+        ctx.fillRect(28+m-start,10,5,215);
+      }
+    }
+    id('measure').textContent=markers.length===2?
+      'Δ = '+Math.abs(markers[0]-markers[1])+' отсч.':
+      markers.length?'Метка на отсчёте '+markers[0]:'Выбери два фронта на графике';
+  }
+  scope.onclick=event=>{
+    const rect=scope.getBoundingClientRect();
+    const offset=Number(id('windowStart').value);
+    const position=offset+(event.clientX-rect.left)*960/rect.width-30;
+    const visible=edges.filter(n=>n>=offset && n<=offset+900);
+    if(!visible.length)return;
+    const closest=visible.reduce((a,b)=>Math.abs(a-position)<Math.abs(b-position)?a:b);
+    if(markers.length===2)markers.length=0;
+    markers.push(closest);
+    render();
+  };
+  id('windowStart').max=line.length-901;
+  id('windowStart').oninput=render;
+  render();
+  form.hidden=true;
+  const output=id('serialLog');
+  for(const control of [id('baud'),id('parity'),id('idle')]){
+    control.oninput=()=>{form.hidden=true;output.textContent=''};
+  }
+  id('decodeLine').onclick=()=>{
+    form.hidden=true;
+    const baud=Number(id('baud').value);
+    if(!Number.isInteger(baud)||baud<1200||baud>230400){
+      output.textContent='Укажи целую скорость от 1200 до 230400 бод.';
+      return;
+    }
+    const ticks=1920000/baud;
+    const idle=id('idle').value;
+    const parity=id('parity').value;
+    const width=parity==='N'?10:11;
+    const first=line.indexOf(idle==='1'?'0':'1');
+    const bytes=[];
+    for(let frame=0;frame<12;frame++){
+      const read=bit=>{
+        const at=Math.floor(first+(width*frame+bit+0.5)*ticks);
+        return at>=line.length?null:Number(line[at]===idle);
+      };
+      const fail=message=>{output.textContent='Кадр '+(frame+1)+' · '+message};
+      if(read(width-1)===null)return fail('Запись закончилась раньше стоп-бита.');
+      if(read(0)!==0)return fail('Ошибка стартового бита.');
+      let byte=0,ones=0;
+      for(let i=0;i<8;i++){
+        const bit=read(i+1);
+        byte|=bit<<i;
+        ones+=bit;
+      }
+      if(parity!=='N' && (ones+read(9))%2!==Number(parity==='O'))return fail('Ошибка чётности.');
+      if(read(width-1)!==1)return fail('Ошибка стоп-бита.');
+      bytes.push(byte);
+    }
+    const sum=bytes.slice(0,-1).reduce((a,b)=>a+b,0)%256;
+    if(bytes[0]!==85 || sum!==bytes[11]){
+      output.textContent='Проверь синхробайт и сумму.\nRX: '+bytes.join(' ');
+      return;
+    }
+    output.textContent='12 кадров · SUM8 = '+sum+' ✓\n'+String.fromCharCode(...bytes.slice(1,-1));
+    form.hidden=false;
+  };
+}
+
+function rover(){
+  const terrain=[
+    '...**....',
+    '...**....',
+    '*****....',
+    '*...***..',
+    '*.....***',
+    '**...****',
+    '.....*...',
+    '.....*...'
+  ];
+  const target=terrain.join('').split('*').length-1;
+  const fields=[id('routineA'),id('routineB'),id('mainLoop')];
+  const form=id('answer').form;
+  const ctx=id('route').getContext('2d');
+  const status=id('telemetry');
+  const finish=46;
+  let timer;
+  function reset(){
+    clearInterval(timer);
+    form.hidden=true;
+    id('launch').disabled=false;
+    id('halt').disabled=true;
+    return {x:5,y:7,heading:0,path:[68],visited:new Set([68])};
+  }
+  function draw(state,message){
+    const {x,y,heading,path,visited}=state;
+    ctx.fillStyle='#081923';
+    ctx.fillRect(0,0,720,640);
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.font='bold 42px sans-serif';
+    terrain.forEach((row,r)=>[...row].forEach((cell,c)=>{
+      const n=9*r+c;
+      ctx.fillStyle=cell==='.'?'#102b38':visited.has(n)?'#185851':'#264756';
+      ctx.fillRect(c*80+3,r*80+3,74,74);
+      if(cell==='*' && !visited.has(n)){
+        ctx.fillStyle=n===finish?'#ffda89':'#c8edf4';
+        ctx.fillText(n===finish?'★':'·',c*80+40,r*80+41);
+      }
+    }));
+    ctx.strokeStyle='#71e2be';
+    ctx.lineWidth=8;
+    ctx.lineJoin='round';
+    ctx.beginPath();
+    for(const n of path)ctx.lineTo(n%9*80+40,Math.floor(n/9)*80+40);
+    ctx.stroke();
+    ctx.save();
+    ctx.translate(x*80+40,y*80+40);
+    ctx.rotate(heading*Math.PI/2);
+    ctx.fillStyle='#ffcf82';
+    ctx.beginPath();
+    ctx.moveTo(29,0);ctx.lineTo(-22,-24);ctx.lineTo(-13,0);ctx.lineTo(-22,24);
+    ctx.closePath();ctx.fill();
+    ctx.restore();
+    status.textContent=visited.size+'/'+target+'  ·  '+message;
+  }
+  function preview(){draw(reset(),'Готов к запуску')}
+  fields.forEach(field=>field.oninput=preview);
+  id('halt').onclick=preview;
+  stopSignal=()=>clearInterval(timer);
+  id('launch').onclick=()=>{
+    const state=reset();
+    const [a,b,main]=fields.map(field=>field.value.toUpperCase().replace(/\s/g,'').replace(/А/g,'A').replace(/В/g,'B'));
+    if(a.length+b.length+main.length>17){
+      draw(state,'Память переполнена. Освободи один байт.');
+      return;
+    }
+    if(!/^[FLR]{1,5}$/.test(a)||!/^[FLR]{1,5}$/.test(b)||!/^[AB]{1,8}$/.test(main)){
+      draw(state,'Проверь алфавит и длину всех трёх строк.');
+      return;
+    }
+    const commands=[...main].flatMap((call,i)=>[...(call==='A'?a:b)].map(op=>({call,i,op})));
+    let pc=0;
+    id('launch').disabled=true;
+    id('halt').disabled=false;
+    function end(message){
+      clearInterval(timer);
+      id('launch').disabled=false;
+      id('halt').disabled=true;
+      draw(state,message);
+    }
+    timer=setInterval(()=>{
+      const {call,i,op}=commands[pc++];
+      const line='MAIN['+(i+1)+'] '+call+' → '+op;
+      if(op==='F'){
+        const x=state.x+[1,0,-1,0][state.heading];
+        const y=state.y+[0,1,0,-1][state.heading];
+        const n=y*9+x;
+        if(terrain[y]?.[x]!=='*')return end(line+' · Съезд с трассы');
+        if(state.visited.has(n))return end(line+' · Повторный въезд');
+        state.x=x;
+        state.y=y;
+        state.path.push(n);
+        state.visited.add(n);
+      }else state.heading=(state.heading+(op==='L'?3:1))%4;
+      if(pc<commands.length)return draw(state,line);
+      if(state.visited.size!==target || state.path.at(-1)!==finish)return end('Маршрут не завершён.');
+      end('Адрес получен: ПОД СТОЛОМ');
+      form.hidden=false;
+    },105);
+  };
+  preview();
+}
+
+function diagnose(){
+  const tests=new Map();
+  const hypotheses=Array.from({length:12},(_,i)=>i);
+  function simulate(bits,fault){
+    const [a,b,c,d]=[...bits].map(Number);
+    const gate=(n,result)=>Math.floor(fault/2)+1===n?fault%2:result;
+    const g1=gate(1,a^b),g2=gate(2,c&d),g3=gate(3,a|c);
+    const g4=gate(4,g1^g2),g5=gate(5,g3^b);
+    return gate(6,g4^g5);
+  }
+  function refresh(){
+    const remaining=hypotheses.filter(h=>[...tests].every(([bits,value])=>simulate(bits,h)===value));
+    id('samples').textContent=[...tests].map(([bits,v])=>bits+' → '+v).join('\n')+
+      '\nИзмерений: '+tests.size+'/4 · Гипотез: '+remaining.length;
+    for(const button of id('probes').children)button.disabled=tests.size>=4 || tests.has(button.textContent);
+    id('answer').form.hidden=remaining.length!==1;
+    if(remaining.length>1 && tests.size===4)id('samples').textContent+='\nОсталась неоднозначность.\nСбрось измерения и смени набор входов.';
+  }
+  for(let n=0;n<16;n++){
+    const bits=n.toString(2).padStart(4,'0');
+    const button=document.createElement('button');
+    button.className='alt';
+    button.textContent=bits;
+    button.onclick=()=>{tests.set(bits,simulate(bits,5));refresh()};
+    id('probes').append(button);
+  }
+  id('restartProbe').onclick=()=>{tests.clear();refresh()};
+  refresh();
+}
+id('station').onclick=()=>{
+  if(mode==='pc'){run();return}
+  mode='pc';
+  show('Второй экран','Станция на ПК','<p>Введи код подключения с телефона. Он появится на четвёртом этапе.</p>'+form('Код подключения'));
+  bind(['8042'],()=>{
+    show('Соединение установлено','Память загрузчика','<canvas width="290" height="290" id="qr"></canvas><p>Считай QR телефоном. В нём записаны начальный адрес и два адреса DROP. Итоговый стек введи в игре. Если играешь на ПК, нажми «Вернуться к игре» и раскрой таблицу под кодом подключения.</p>'+memoryTable());
+    const ctx=id('qr').getContext('2d');
+    ctx.fillStyle='white';ctx.fillRect(0,0,290,290);ctx.fillStyle='black';
+    '111111100010101111111/100000101010101000001/101110101011001011101/101110100000101011101/101110101110101011101/100000101110001000001/111111101010101111111/000000001000000000000/110100110011001110110/111001011010100100010/000110110100111101101/110111001001001101011/110111100011111010100/000000001101000101000/111111101010101010110/100000100000000110011/101110100101011000100/101110101101100101011/101110100100110110101/100000101001010011000/111111101011110100010'.split('/').forEach((row,y)=>[...row].forEach((bit,x)=>{
+      if(bit==='1')ctx.fillRect(40+x*10,40+y*10,10,10);
+    }));
+  });
+};
+id('reset').onclick=()=>{
+  if(confirm('Сбросить прогресс и начать с первой посылки?')){step=0;found=false;run()}
+};
+run();
+</script>
+</html>

@@ -1,0 +1,18 @@
+---
+import { getArtifactUrl } from "@/utils/artifacts";
+import IconArrowRight from "@/assets/icons/IconArrowRight.svg";
+
+type Props = { slug: string; label: string };
+
+const { slug, label } = Astro.props;
+---
+
+<a
+  href={getArtifactUrl(slug)}
+  data-astro-reload
+  data-pagefind-ignore
+  class="border-accent text-accent hover:bg-accent hover:text-accent-foreground mt-4 inline-flex items-center gap-2 rounded border px-4 py-2 font-medium"
+>
+  {label}
+  <IconArrowRight class="inline-block" />
+</a>
